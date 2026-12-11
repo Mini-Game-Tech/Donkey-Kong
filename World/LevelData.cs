@@ -41,18 +41,18 @@ public sealed class LevelData
         Girders.Add(new Girder(0.000f * width, 0.968f * height, 0.500f * width, 0.968f * height));
         Girders.Add(new Girder(0.500f * width, 0.968f * height, 1.000f * width, 0.945f * height));
 
-        float hw = 0.032f * width;
+        float hw = 0.034f * width;
 
-        // Scale dal basso verso l'alto
-        Ladders.Add(new Ladder(0.750f * width, 0.865f * height, 0.955f * height, hw, canBarrelsClimb: false));
-        Ladders.Add(new Ladder(0.240f * width, 0.722f * height, 0.838f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.520f * width, 0.703f * height, 0.850f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.840f * width, 0.598f * height, 0.700f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.560f * width, 0.588f * height, 0.715f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.200f * width, 0.460f * height, 0.572f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.380f * width, 0.452f * height, 0.582f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.840f * width, 0.340f * height, 0.432f * height, hw, canBarrelsClimb: true));
-        Ladders.Add(new Ladder(0.450f * width, 0.242f * height, 0.328f * height, hw, canBarrelsClimb: false));
+        // Scale dal basso verso l'alto (top/bottom agganciati alle superfici delle travi)
+        AddLadder(0.750f * width, 0.865f * height, 0.955f * height, hw, canBarrelsClimb: false);
+        AddLadder(0.240f * width, 0.722f * height, 0.838f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.520f * width, 0.703f * height, 0.850f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.840f * width, 0.598f * height, 0.700f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.560f * width, 0.588f * height, 0.715f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.200f * width, 0.460f * height, 0.572f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.380f * width, 0.452f * height, 0.582f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.840f * width, 0.340f * height, 0.432f * height, hw, canBarrelsClimb: true);
+        AddLadder(0.450f * width, 0.242f * height, 0.328f * height, hw, canBarrelsClimb: false);
 
         PlayerSpawn = new Vector2(0.18f * width, 0.968f * height);
         DonkeyKongPosition = new Vector2(0.24f * width, 0.328f * height);
@@ -60,5 +60,31 @@ public sealed class LevelData
 
         GoalBoundsMin = new Vector2(0.38f * width, 0.16f * height);
         GoalBoundsMax = new Vector2(0.62f * width, 0.25f * height);
+    }
+
+    private void AddLadder(float x, float approxTopY, float approxBottomY, float halfWidth, bool canBarrelsClimb)
+    {
+        float topY = SnapToNearestGirderY(x, approxTopY);
+        float bottomY = SnapToNearestGirderY(x, approxBottomY);
+        Ladders.Add(new Ladder(x, topY, bottomY, halfWidth, canBarrelsClimb));
+    }
+
+    private float SnapToNearestGirderY(float x, float y)
+    {
+        float best = y;
+        float bestDiff = float.MaxValue;
+        foreach (var girder in Girders)
+        {
+            if (!girder.ContainsX(x))
+                continue;
+            float gy = girder.GetSurfaceYAt(x);
+            float diff = MathF.Abs(gy - y);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                best = gy;
+            }
+        }
+        return best;
     }
 }
