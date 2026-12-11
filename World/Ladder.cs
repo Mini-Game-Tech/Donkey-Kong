@@ -7,19 +7,23 @@ public sealed class Ladder
     public float BottomY { get; }
     public float HalfWidth { get; }
     public bool CanBarrelsClimb { get; }
+    public bool IsBroken { get; }
 
-    public Ladder(float x, float topY, float bottomY, float halfWidth = 6f, bool canBarrelsClimb = true)
+    public Ladder(float x, float topY, float bottomY, float halfWidth = 6f, bool canBarrelsClimb = true, bool isBroken = false)
     {
         X = x;
         TopY = MathF.Min(topY, bottomY);
         BottomY = MathF.Max(topY, bottomY);
         HalfWidth = halfWidth;
         CanBarrelsClimb = canBarrelsClimb;
+        IsBroken = isBroken;
     }
 
-    public bool CanPlayerAttach(float px, float py, float verticalMargin = 14f)
+    public bool CanPlayerAttach(float px, float py, float verticalMargin = 10f, float horizontalReach = 0f)
     {
-        bool withinX = MathF.Abs(px - X) <= HalfWidth;
+        if (IsBroken) return false;
+        float reach = MathF.Max(HalfWidth, horizontalReach);
+        bool withinX = MathF.Abs(px - X) <= reach;
         bool withinY = py >= TopY - verticalMargin && py <= BottomY + verticalMargin;
         return withinX && withinY;
     }

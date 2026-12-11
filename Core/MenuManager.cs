@@ -13,19 +13,14 @@ public sealed class MenuManager
     public IReadOnlyList<string> Items => _items;
 
     public void Reset() => _selectedIndex = 0;
-
     public void SetItemRects(Rectangle[] rects) => _itemRects = rects;
 
     public MenuAction Update()
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
-        {
             _selectedIndex = (_selectedIndex + 1) % _items.Count;
-        }
         else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
-        {
             _selectedIndex = (_selectedIndex - 1 + _items.Count) % _items.Count;
-        }
 
         // Mouse hover/click
         Vector2 mouse = Raylib.GetMousePosition();
@@ -40,9 +35,7 @@ public sealed class MenuManager
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-        {
             return ActionForIndex(_selectedIndex);
-        }
 
         return MenuAction.None;
     }
@@ -55,12 +48,6 @@ public sealed class MenuManager
         3 => MenuAction.Exit,
         _ => MenuAction.None
     };
-
-    public void SetSelected(int index)
-    {
-        if (index >= 0 && index < _items.Count)
-            _selectedIndex = index;
-    }
 }
 
 public enum MenuAction

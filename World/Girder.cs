@@ -26,6 +26,4 @@ public sealed class Girder
         float t = Math.Clamp((x - StartX) / dx, 0f, 1f);
         return StartY + (EndY - StartY) * t;
     }
-
-    public int GetRollDirection() => EndX >= StartX ? 1 : -1;
 }

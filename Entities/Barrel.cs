@@ -46,8 +46,7 @@ public sealed class Barrel
         float climbSpeed,
         float climbChance)
     {
-        if (!IsActive)
-            return;
+        if (!IsActive) return;
 
         if (IsClimbingDown && _currentLadder is not null)
         {
@@ -59,18 +58,16 @@ public sealed class Barrel
                 Position.Y = _currentLadder.BottomY;
                 IsClimbingDown = false;
                 _currentLadder = null;
-
-                Girder? belowGirder = girders.FirstOrDefault(g => g.ContainsX(Position.X) && MathF.Abs(g.GetSurfaceYAt(Position.X) - Position.Y) <= 8f);
-                if (belowGirder is not null)
+                Girder? below = FindGirder(girders, Position.X, Position.Y);
+                if (below is not null)
                 {
-                    Position.Y = belowGirder.GetSurfaceYAt(Position.X);
-                    RollDirection = belowGirder.GetRollDirection();
+                    Position.Y = below.GetSurfaceYAt(Position.X);
+                    // roll "downhill" visually by alternating by floor
+                    RollDirection = Position.X < levelWidth * 0.5f ? 1 : -1;
                 }
             }
 
-            if (Position.Y > levelHeight + 20f)
-                IsActive = false;
-
+            if (Position.Y > levelHeight + 30f) IsActive = false;
             return;
         }
 
@@ -82,28 +79,21 @@ public sealed class Barrel
         {
             Position.Y = girder.GetSurfaceYAt(Position.X);
 
-            if (Position.X <= 4f)
-            {
-                Position.X = 4f;
-                RollDirection = 1;
-            }
-            else if (Position.X >= levelWidth - 4f)
-            {
-                Position.X = levelWidth - 4f;
-                RollDirection = -1;
-            }
+            // bounce off walls
+            if (Position.X <= 6f) { Position.X = 6f; RollDirection = 1; }
+            else if (Position.X >= levelWidth - 6f) { Position.X = levelWidth - 6f; RollDirection = -1; }
 
-            Ladder? candidateLadder = ladders.FirstOrDefault(l =>
+            // maybe take a ladder down
+            Ladder? candidate = ladders.FirstOrDefault(l =>
                 l.CanBarrelsClimb &&
-                MathF.Abs(Position.X - l.X) <= 3.5f &&
-                MathF.Abs(Position.Y - l.TopY) <= 6f
-            );
+                MathF.Abs(Position.X - l.X) <= 4f &&
+                MathF.Abs(Position.Y - l.TopY) <= 6f);
 
-            if (candidateLadder is not null && Random.Shared.NextSingle() < climbChance * dt * 12f)
+            if (candidate is not null && Random.Shared.NextSingle() < climbChance * dt * 10f)
             {
                 IsClimbingDown = true;
-                _currentLadder = candidateLadder;
-                Position.X = candidateLadder.X;
+                _currentLadder = candidate;
+                Position.X = candidate.X;
             }
         }
         else
@@ -111,10 +101,8 @@ public sealed class Barrel
             Position.Y += fallSpeed * dt;
         }
 
-        if (Position.Y > levelHeight + 24f || Position.X < -24f || Position.X > levelWidth + 24f)
-        {
+        if (Position.Y > levelHeight + 30f || Position.X < -40f || Position.X > levelWidth + 40f)
             IsActive = false;
-        }
     }
 
     public float GetRotation() => _spinAngle;
@@ -123,21 +111,13 @@ public sealed class Barrel
     {
         Girder? best = null;
         float bestDiff = float.MaxValue;
-
         foreach (var girder in girders)
         {
-            if (!girder.ContainsX(x))
-                continue;
-
+            if (!girder.ContainsX(x)) continue;
             float surfaceY = girder.GetSurfaceYAt(x);
             float diff = MathF.Abs(surfaceY - y);
-            if (diff <= 14f && diff < bestDiff)
-            {
-                bestDiff = diff;
-                best = girder;
-            }
+            if (diff <= 10f && diff < bestDiff) { bestDiff = diff; best = girder; }
         }
-
         return best;
     }
 }

@@ -12,16 +12,16 @@ public sealed class Player
     public bool IsClimbing;
     public bool FacingLeft;
 
-    public float Width { get; set; } = 14f;
+    public float Width { get; set; } = 12f;
     public float Height { get; set; } = 16f;
 
     private Ladder? _climbingLadder;
 
     public Rectangle Hitbox => new(
         Position.X - Width * 0.35f,
-        Position.Y - Height * 0.85f,
+        Position.Y - Height * 0.90f,
         Width * 0.70f,
-        Height * 0.80f
+        Height * 0.85f
     );
 
     public void Reset(Vector2 spawnPosition)
@@ -50,10 +50,10 @@ public sealed class Player
         bool down = Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.S);
         bool jumpPressed = Raylib.IsKeyPressed(KeyboardKey.Space);
 
-        // Avvio arrampicata: freccia SU sale, freccia GIÙ scende
+        // Start climbing
         if (!IsClimbing && (up || down))
         {
-            Ladder? candidate = FindBestLadder(ladders, Position.X, Position.Y, up, down);
+            Ladder? candidate = FindAttachableLadder(ladders, Position.X, Position.Y, up, down);
             if (candidate is not null)
             {
                 IsClimbing = true;
@@ -64,12 +64,9 @@ public sealed class Player
             }
         }
 
-        // Movimento sulla scala
         if (IsClimbing && _climbingLadder is not null)
         {
             Ladder ladder = _climbingLadder;
-
-            // Mantieni il giocatore centrato sulla scala
             Position.X = ladder.X;
             Velocity.X = 0f;
 
@@ -77,7 +74,7 @@ public sealed class Player
             if (up) climbDir -= 1f;
             if (down) climbDir += 1f;
 
-            // Permetti di scendere lateralmente solo se non si sta salendo/scendendo
+            // Allow leaving ladder sideways only at its ends
             if (MathF.Abs(climbDir) < 0.01f && (left || right))
             {
                 bool atTop = MathF.Abs(Position.Y - ladder.TopY) <= 2f;
@@ -86,11 +83,8 @@ public sealed class Player
                 {
                     IsClimbing = false;
                     _climbingLadder = null;
-                    if (atTop)
-                        SnapToGirderAtY(girders, ladder.X, ladder.TopY);
-                    else
-                        SnapToGirderAtY(girders, ladder.X, ladder.BottomY);
-                    // prosegue con movimento normale in questo frame
+                    SnapToGirder(ladders: ladders, girders: girders, x: ladder.X, y: atTop ? ladder.TopY : ladder.BottomY);
+                    // fall through to normal movement
                 }
                 else
                 {
@@ -103,7 +97,7 @@ public sealed class Player
                 Velocity.Y = climbDir * climbSpeed;
                 Position.Y += Velocity.Y * dt;
 
-                // Uscita in cima: continuando a premere SU si arriva sulla piattaforma superiore
+                // top
                 if (Position.Y <= ladder.TopY)
                 {
                     Position.Y = ladder.TopY;
@@ -111,16 +105,15 @@ public sealed class Player
                     {
                         IsClimbing = false;
                         _climbingLadder = null;
-                        SnapToGirderAtY(girders, ladder.X, ladder.TopY);
+                        SnapToGirder(ladders, girders, ladder.X, ladder.TopY);
+                        Velocity = Vector2.Zero;
                         return;
                     }
-
-                    // Fermati in cima ma resta agganciato (così puoi premere GIÙ)
                     Velocity.Y = 0f;
                     return;
                 }
 
-                // Uscita in fondo: continuando a premere GIÙ si arriva sulla piattaforma inferiore
+                // bottom
                 if (Position.Y >= ladder.BottomY)
                 {
                     Position.Y = ladder.BottomY;
@@ -128,11 +121,10 @@ public sealed class Player
                     {
                         IsClimbing = false;
                         _climbingLadder = null;
-                        SnapToGirderAtY(girders, ladder.X, ladder.BottomY);
+                        SnapToGirder(ladders, girders, ladder.X, ladder.BottomY);
+                        Velocity = Vector2.Zero;
                         return;
                     }
-
-                    // Fermati in fondo ma resta agganciato (così puoi premere SU)
                     Velocity.Y = 0f;
                     return;
                 }
@@ -141,20 +133,10 @@ public sealed class Player
             }
         }
 
-        // Movimento orizzontale e salto
+        // Horizontal movement
         float inputX = 0f;
-        if (left && !right)
-        {
-            inputX = -1f;
-            FacingLeft = true;
-        }
-        else if (right && !left)
-        {
-            inputX = 1f;
-            FacingLeft = false;
-        }
-        // se non premi nulla, mantiene l'ultimo facing
-
+        if (left && !right) { inputX = -1f; FacingLeft = true; }
+        else if (right && !left) { inputX = 1f; FacingLeft = false; }
         Velocity.X = inputX * moveSpeed;
 
         if (IsGrounded && jumpPressed)
@@ -164,14 +146,13 @@ public sealed class Player
         }
 
         float previousY = Position.Y;
-
         Position.X += Velocity.X * dt;
         Position.X = Math.Clamp(Position.X, Width * 0.5f, levelWidth - Width * 0.5f);
 
         if (IsGrounded)
         {
-            Girder? support = FindGirderBelow(girders, Position.X, previousY, tolerance: 14f)
-                              ?? FindGirderBelow(girders, Position.X, Position.Y, tolerance: 14f);
+            Girder? support = FindGirderBelow(girders, Position.X, previousY, 10f)
+                              ?? FindGirderBelow(girders, Position.X, Position.Y, 10f);
             if (support is not null)
             {
                 Position.Y = support.GetSurfaceYAt(Position.X);
@@ -190,10 +171,10 @@ public sealed class Player
 
             if (Velocity.Y >= 0f)
             {
-                Girder? landingGirder = FindLandingGirder(girders, Position.X, previousY, Position.Y);
-                if (landingGirder is not null)
+                Girder? landing = FindLandingGirder(girders, Position.X, previousY, Position.Y);
+                if (landing is not null)
                 {
-                    Position.Y = landingGirder.GetSurfaceYAt(Position.X);
+                    Position.Y = landing.GetSurfaceYAt(Position.X);
                     Velocity.Y = 0f;
                     IsGrounded = true;
                 }
@@ -201,57 +182,40 @@ public sealed class Player
         }
     }
 
-    private Ladder? FindBestLadder(IReadOnlyList<Ladder> ladders, float x, float y, bool wantsUp, bool wantsDown)
+    private Ladder? FindAttachableLadder(IReadOnlyList<Ladder> ladders, float x, float y, bool wantsUp, bool wantsDown)
     {
         Ladder? best = null;
         float bestScore = float.MaxValue;
-
         foreach (var ladder in ladders)
         {
-            const float verticalMargin = 12f;
-            if (!ladder.CanPlayerAttach(x, y, verticalMargin))
+            if (!ladder.CanPlayerAttach(x, y, verticalMargin: 10f, horizontalReach: Width * 0.45f))
                 continue;
 
-            float distX = MathF.Abs(x - ladder.X);
-            if (distX > ladder.HalfWidth)
-                continue;
-
-            bool nearTop = MathF.Abs(y - ladder.TopY) <= verticalMargin;
-            bool nearBottom = MathF.Abs(y - ladder.BottomY) <= verticalMargin;
+            bool nearTop = MathF.Abs(y - ladder.TopY) <= 10f;
+            bool nearBottom = MathF.Abs(y - ladder.BottomY) <= 10f;
             bool inside = y > ladder.TopY + 1f && y < ladder.BottomY - 1f;
-
-            // SU: solo se sei in basso o dentro la scala
-            // GIÙ: solo se sei in alto o dentro la scala
             bool canUse = (wantsUp && (nearBottom || inside)) || (wantsDown && (nearTop || inside));
-            if (!canUse)
-                continue;
+            if (!canUse) continue;
 
-            float score = distX;
-            if (score < bestScore)
-            {
-                bestScore = score;
-                best = ladder;
-            }
+            float score = MathF.Abs(x - ladder.X);
+            if (score < bestScore) { bestScore = score; best = ladder; }
         }
-
         return best;
     }
 
-    private void SnapToGirderAtY(IReadOnlyList<Girder> girders, float x, float targetY)
+    private void SnapToGirder(IReadOnlyList<Ladder> ladders, IReadOnlyList<Girder> girders, float x, float y)
     {
-        Girder? girder = FindGirderNear(girders, x, targetY, tolerance: 12f);
-        if (girder is not null)
+        Girder? g = FindGirderNear(girders, x, y, 10f);
+        if (g is not null)
         {
             Position.X = x;
-            Position.Y = girder.GetSurfaceYAt(x);
+            Position.Y = g.GetSurfaceYAt(x);
             IsGrounded = true;
             Velocity = Vector2.Zero;
             return;
         }
-
-        // fallback: appoggiati comunque al punto richiesto
         Position.X = x;
-        Position.Y = targetY;
+        Position.Y = y;
         IsGrounded = true;
         Velocity = Vector2.Zero;
     }
@@ -260,21 +224,13 @@ public sealed class Player
     {
         Girder? best = null;
         float bestDiff = float.MaxValue;
-
         foreach (var girder in girders)
         {
-            if (!girder.ContainsX(x))
-                continue;
-
+            if (!girder.ContainsX(x)) continue;
             float surfaceY = girder.GetSurfaceYAt(x);
             float diff = MathF.Abs(surfaceY - y);
-            if (diff <= tolerance && diff < bestDiff)
-            {
-                bestDiff = diff;
-                best = girder;
-            }
+            if (diff <= tolerance && diff < bestDiff) { bestDiff = diff; best = girder; }
         }
-
         return best;
     }
 
@@ -282,21 +238,13 @@ public sealed class Player
     {
         Girder? best = null;
         float bestDiff = float.MaxValue;
-
         foreach (var girder in girders)
         {
-            if (!girder.ContainsX(x))
-                continue;
-
+            if (!girder.ContainsX(x)) continue;
             float surfaceY = girder.GetSurfaceYAt(x);
             float diff = MathF.Abs(surfaceY - y);
-            if (diff <= tolerance && diff < bestDiff)
-            {
-                bestDiff = diff;
-                best = girder;
-            }
+            if (diff <= tolerance && diff < bestDiff) { bestDiff = diff; best = girder; }
         }
-
         return best;
     }
 
@@ -304,14 +252,11 @@ public sealed class Player
     {
         foreach (var girder in girders)
         {
-            if (!girder.ContainsX(x))
-                continue;
-
+            if (!girder.ContainsX(x)) continue;
             float surfaceY = girder.GetSurfaceYAt(x);
-            if (prevY <= surfaceY + 5f && currY >= surfaceY - 1f && currY <= surfaceY + 14f)
+            if (prevY <= surfaceY + 4f && currY >= surfaceY - 1f && currY <= surfaceY + 12f)
                 return girder;
         }
-
         return null;
     }
 }

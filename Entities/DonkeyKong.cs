@@ -20,6 +20,9 @@ public sealed class DonkeyKong
         _throwAnimTimer = 0f;
     }
 
+    /// <summary>
+    /// Returns true when a barrel should be spawned.
+    /// </summary>
     public bool Update(float dt, float spawnInterval)
     {
         if (_throwAnimTimer > 0f)

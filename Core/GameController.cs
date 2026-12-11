@@ -18,7 +18,6 @@ public sealed class GameController : IDisposable
     private readonly MenuManager _menu = new();
     private readonly GameSettings _settings = new();
 
-    private List<Rectangle> _sprites = new();
     private GameState _state = GameState.MainMenu;
 
     private int _score;
@@ -30,60 +29,54 @@ public sealed class GameController : IDisposable
     private bool _disposed;
     private bool _requestExit;
 
+    private int _settingsIndex;
+
     public bool ShouldClose => _requestExit;
 
     public void Initialize()
     {
         _assets.Load();
+        _level.Build(GameConfig.BaseWidth, GameConfig.BaseHeight);
 
-        string sheetPath = Path.Combine(AppContext.BaseDirectory, "assets", "donkey-kong.png");
-        _sprites = SpriteSheetExtractor.ExtractSprites(sheetPath);
-
-        _level.Build(_assets.Background.Width, _assets.Background.Height);
-
-        float unitScale = _assets.Background.Height / 256f;
-        _player.Width = 14f * unitScale;
-        _player.Height = 16f * unitScale;
-        _dk.Width = 34f * unitScale;
-        _dk.Height = 28f * unitScale;
+        _player.Width = 12f;
+        _player.Height = 16f;
+        _dk.Width = 34f;
+        _dk.Height = 28f;
 
         ResetRound();
         _state = GameState.MainMenu;
+        _stateTimer = 0f;
+    }
+
+    /// <summary>Used by the --smoke-test mode to exercise states without input.</summary>
+    public void Smoke_Trigger(GameState state)
+    {
+        if (state == GameState.Playing && _state != GameState.Playing)
+            StartNewGame();
+        _state = state;
+        _stateTimer = 0f;
     }
 
     public void Update(float dt)
     {
         _stateTimer += dt;
 
-        // Global toggles
+        // Global hotkeys
         if (Raylib.IsKeyPressed(KeyboardKey.F3))
+        {
             _settings.ShowFps = !_settings.ShowFps;
-        if (Raylib.IsKeyPressed(KeyboardKey.F1))
-            _settings.ShowDebug = !_settings.ShowDebug;
+            PlayMenu();
+        }
 
         switch (_state)
         {
-            case GameState.MainMenu:
-                UpdateMainMenu();
-                break;
-            case GameState.HowToPlay:
-                UpdateHowToPlay();
-                break;
-            case GameState.Settings:
-                UpdateSettings();
-                break;
-            case GameState.Playing:
-                UpdatePlaying(dt);
-                break;
-            case GameState.Paused:
-                UpdatePaused();
-                break;
-            case GameState.StageClear:
-                UpdateStageClear();
-                break;
-            case GameState.GameOver:
-                UpdateGameOver();
-                break;
+            case GameState.MainMenu:   UpdateMainMenu(); break;
+            case GameState.HowToPlay:  UpdateHowToPlay(); break;
+            case GameState.Settings:   UpdateSettings(); break;
+            case GameState.Playing:    UpdatePlaying(dt); break;
+            case GameState.Paused:     UpdatePaused(); break;
+            case GameState.StageClear: UpdateStageClear(); break;
+            case GameState.GameOver:   UpdateGameOver(); break;
         }
     }
 
@@ -93,19 +86,24 @@ public sealed class GameController : IDisposable
         switch (action)
         {
             case MenuAction.Play:
+                PlayStart();
                 StartNewGame();
                 _state = GameState.Playing;
                 _stateTimer = 0f;
                 break;
             case MenuAction.HowToPlay:
+                PlayMenu();
                 _state = GameState.HowToPlay;
                 _stateTimer = 0f;
                 break;
             case MenuAction.Settings:
+                PlayMenu();
+                _settingsIndex = 0;
                 _state = GameState.Settings;
                 _stateTimer = 0f;
                 break;
             case MenuAction.Exit:
+                PlayMenu();
                 _requestExit = true;
                 break;
         }
@@ -118,6 +116,7 @@ public sealed class GameController : IDisposable
             Raylib.IsKeyPressed(KeyboardKey.Escape) ||
             Raylib.IsMouseButtonPressed(MouseButton.Left))
         {
+            PlayMenu();
             _state = GameState.MainMenu;
             _stateTimer = 0f;
         }
@@ -125,34 +124,18 @@ public sealed class GameController : IDisposable
 
     private void UpdateSettings()
     {
-        HandleSettingsInput();
-
-        if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-        {
-            _state = GameState.MainMenu;
-            _stateTimer = 0f;
-        }
-    }
-
-    private int _settingsIndex;
-    private Rectangle[] _settingsRects = Array.Empty<Rectangle>();
-    public void SetSettingsRects(Rectangle[] rects) => _settingsRects = rects;
-
-    private void HandleSettingsInput()
-    {
-        int optionCount = 4; // 3 toggles + back
-        if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
-            _settingsIndex = (_settingsIndex + 1) % optionCount;
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
-            _settingsIndex = (_settingsIndex - 1 + optionCount) % optionCount;
+        int optionCount = 4; // audio, difficulty, fps, back
+        if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S)) { _settingsIndex = (_settingsIndex + 1) % optionCount; PlayMenu(); }
+        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) { _settingsIndex = (_settingsIndex - 1 + optionCount) % optionCount; PlayMenu(); }
 
         // Mouse
         var mouse = Raylib.GetMousePosition();
-        for (int i = 0; i < _settingsRects.Length && i < optionCount; i++)
+        var rects = Renderer.LastSettingsRects;
+        for (int i = 0; i < rects.Length && i < optionCount; i++)
         {
-            if (Raylib.CheckCollisionPointRec(mouse, _settingsRects[i]))
+            if (Raylib.CheckCollisionPointRec(mouse, rects[i]))
             {
-                _settingsIndex = i;
+                if (_settingsIndex != i) { _settingsIndex = i; }
                 if (Raylib.IsMouseButtonPressed(MouseButton.Left))
                 {
                     ActivateSettingsOption(i);
@@ -161,9 +144,14 @@ public sealed class GameController : IDisposable
             }
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.Left))
-        {
+        if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
             ActivateSettingsOption(_settingsIndex);
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+        {
+            PlayMenu();
+            _state = GameState.MainMenu;
+            _stateTimer = 0f;
         }
     }
 
@@ -171,16 +159,11 @@ public sealed class GameController : IDisposable
     {
         switch (index)
         {
-            case 0:
-                _settings.HardMode = !_settings.HardMode;
-                break;
-            case 1:
-                _settings.ShowFps = !_settings.ShowFps;
-                break;
-            case 2:
-                _settings.ShowDebug = !_settings.ShowDebug;
-                break;
+            case 0: _settings.SoundEnabled = !_settings.SoundEnabled; PlayMenu(); break;
+            case 1: _settings.HardMode = !_settings.HardMode; PlayMenu(); break;
+            case 2: _settings.ShowFps = !_settings.ShowFps; PlayMenu(); break;
             case 3:
+                PlayMenu();
                 _state = GameState.MainMenu;
                 _stateTimer = 0f;
                 break;
@@ -191,6 +174,7 @@ public sealed class GameController : IDisposable
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.P) || Raylib.IsKeyPressed(KeyboardKey.Enter))
         {
+            PlayMenu();
             _state = GameState.Playing;
             _stateTimer = 0f;
             return;
@@ -198,6 +182,7 @@ public sealed class GameController : IDisposable
 
         if (Raylib.IsKeyPressed(KeyboardKey.M))
         {
+            PlayMenu();
             _state = GameState.MainMenu;
             _stateTimer = 0f;
         }
@@ -207,12 +192,14 @@ public sealed class GameController : IDisposable
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsMouseButtonPressed(MouseButton.Left))
         {
+            PlayStart();
             ResetRound();
             _state = GameState.Playing;
             _stateTimer = 0f;
         }
-        else if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+        else if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.M))
         {
+            PlayMenu();
             _state = GameState.MainMenu;
             _stateTimer = 0f;
         }
@@ -222,12 +209,14 @@ public sealed class GameController : IDisposable
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.R))
         {
+            PlayStart();
             StartNewGame();
             _state = GameState.Playing;
             _stateTimer = 0f;
         }
         else if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.M) || Raylib.IsMouseButtonPressed(MouseButton.Right))
         {
+            PlayMenu();
             _state = GameState.MainMenu;
             _stateTimer = 0f;
         }
@@ -237,6 +226,7 @@ public sealed class GameController : IDisposable
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.P))
         {
+            PlayMenu();
             _state = GameState.Paused;
             _stateTimer = 0f;
             return;
@@ -244,13 +234,12 @@ public sealed class GameController : IDisposable
 
         if (Raylib.IsKeyPressed(KeyboardKey.R))
         {
+            PlayMenu();
             ResetRound();
             return;
         }
 
-        float unitScale = _assets.Background.Height / 256f;
-
-        // Bonus decrescente nel tempo
+        // Bonus countdown
         _bonusTimer += dt;
         if (_bonusTimer >= GameConfig.BonusTickInterval)
         {
@@ -258,26 +247,25 @@ public sealed class GameController : IDisposable
             _bonus = Math.Max(0, _bonus - GameConfig.BonusTickDecrement);
         }
 
-        // Aggiornamento giocatore
+        bool wasGrounded = _player.IsGrounded;
         _player.Update(
             dt,
             _level.Girders,
             _level.Ladders,
-            _assets.Background.Width,
-            GameConfig.PlayerMoveSpeed * unitScale,
-            GameConfig.PlayerClimbSpeed * unitScale,
-            GameConfig.PlayerJumpVelocity * unitScale,
-            GameConfig.Gravity * unitScale
+            GameConfig.BaseWidth,
+            GameConfig.PlayerMoveSpeed,
+            GameConfig.PlayerClimbSpeed,
+            GameConfig.PlayerJumpVelocity,
+            GameConfig.Gravity
         );
+        // jump sound: detect takeoff
+        if (wasGrounded && !_player.IsGrounded && !_player.IsClimbing && _player.Velocity.Y < 0)
+            PlayJump();
 
-        // Aggiornamento Donkey Kong e lancio barili
-        float spawnInterval = _settings.BarrelSpawnInterval;
-        if (_dk.Update(dt, spawnInterval))
-        {
-            SpawnBarrel(unitScale);
-        }
+        // DK + barrels
+        if (_dk.Update(dt, _settings.BarrelSpawnInterval))
+            SpawnBarrel();
 
-        // Aggiornamento barili e collisioni
         for (int i = _barrels.Count - 1; i >= 0; i--)
         {
             Barrel barrel = _barrels[i];
@@ -285,11 +273,11 @@ public sealed class GameController : IDisposable
                 dt,
                 _level.Girders,
                 _level.Ladders,
-                _assets.Background.Width,
-                _assets.Background.Height,
-                GameConfig.BarrelRollSpeed * unitScale * _settings.BarrelRollSpeedMultiplier,
-                GameConfig.BarrelFallSpeed * unitScale,
-                GameConfig.BarrelClimbSpeed * unitScale,
+                GameConfig.BaseWidth,
+                GameConfig.BaseHeight,
+                GameConfig.BarrelRollSpeed * _settings.BarrelRollSpeedMultiplier,
+                GameConfig.BarrelFallSpeed,
+                GameConfig.BarrelClimbSpeed,
                 _settings.HardMode ? 0.45f : GameConfig.BarrelClimbChance
             );
 
@@ -303,6 +291,7 @@ public sealed class GameController : IDisposable
             {
                 barrel.HasScoredJump = true;
                 AddScore(GameConfig.BarrelJumpScore);
+                PlayScore();
             }
 
             if (CollisionHelper.CheckPlayerBarrelHit(_player, barrel))
@@ -312,31 +301,30 @@ public sealed class GameController : IDisposable
             }
         }
 
-        // Vittoria quando Mario raggiunge Pauline in alto
-        if (_player.Position.X >= _level.GoalBoundsMin.X &&
-            _player.Position.X <= _level.GoalBoundsMax.X &&
-            _player.Position.Y <= _level.GoalBoundsMax.Y + 6f)
+        // Win condition: reach Pauline platform area
+        if (_player.Position.X >= _level.GoalMin.X &&
+            _player.Position.X <= _level.GoalMax.X &&
+            _player.Position.Y <= _level.GoalMax.Y + 4f &&
+            _player.IsGrounded)
         {
             AddScore(GameConfig.StageClearScore + _bonus);
+            PlayWin();
             _state = GameState.StageClear;
             _stateTimer = 0f;
         }
     }
 
-    private void SpawnBarrel(float unitScale)
+    private void SpawnBarrel()
     {
-        var barrel = new Barrel
-        {
-            Radius = 6f * unitScale
-        };
-
-        Vector2 spawnPos = new(_dk.Position.X + _dk.Width * 0.45f, _dk.Position.Y);
+        var barrel = new Barrel { Radius = 5.5f };
+        Vector2 spawnPos = new(_dk.Position.X + _dk.Width * 0.35f, _dk.Position.Y + 2f);
         barrel.Spawn(spawnPos, initialDirection: 1);
         _barrels.Add(barrel);
     }
 
     private void HandlePlayerHit()
     {
+        PlayHit();
         _lives--;
         if (_lives <= 0)
         {
@@ -345,7 +333,6 @@ public sealed class GameController : IDisposable
             _stateTimer = 0f;
             return;
         }
-
         ResetRound();
     }
 
@@ -369,8 +356,7 @@ public sealed class GameController : IDisposable
     private void AddScore(int points)
     {
         _score += points;
-        if (_score > _highScore)
-            _highScore = _score;
+        if (_score > _highScore) _highScore = _score;
     }
 
     public void Draw()
@@ -382,27 +368,28 @@ public sealed class GameController : IDisposable
             _player,
             _dk,
             _barrels,
-            _sprites,
             _score,
             _highScore,
             _lives,
             _bonus,
-            _settings.ShowDebug,
-            _settings.ShowFps,
             _menu,
             _settings,
             _settingsIndex,
             _stateTimer
         );
-        // sync mouse hit rects for settings
-        SetSettingsRects(Renderer.LastSettingsRectsStatic);
     }
+
+    // --- sound helpers (respect setting) ---
+    private void PlayMenu() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxMenu, 0.5f); }
+    private void PlayStart() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxStart, 0.5f); }
+    private void PlayJump() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxJump, 0.4f); }
+    private void PlayScore() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxScore, 0.45f); }
+    private void PlayHit() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxHit, 0.6f); }
+    private void PlayWin() { if (_settings.SoundEnabled) _assets.Play(_assets.SfxWin, 0.5f); }
 
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
+        if (_disposed) return;
         _assets.Dispose();
         _disposed = true;
     }
