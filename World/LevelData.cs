@@ -1,6 +1,64 @@
+using System.Numerics;
+
 namespace Donkey_Kong.World;
 
-public class LevelData
+public sealed class LevelData
 {
-    
+    public List<Girder> Girders { get; } = new();
+    public List<Ladder> Ladders { get; } = new();
+
+    public Vector2 PlayerSpawn { get; private set; }
+    public Vector2 DonkeyKongPosition { get; private set; }
+    public Vector2 PaulinePosition { get; private set; }
+    public Vector2 GoalBoundsMin { get; private set; }
+    public Vector2 GoalBoundsMax { get; private set; }
+
+    public void Build(float width, float height)
+    {
+        Girders.Clear();
+        Ladders.Clear();
+
+        // Piattaforma alta di Pauline
+        Girders.Add(new Girder(0.388f * width, 0.242f * height, 0.612f * width, 0.242f * height));
+
+        // 6° piano (in alto)
+        Girders.Add(new Girder(0.000f * width, 0.328f * height, 0.640f * width, 0.328f * height));
+        Girders.Add(new Girder(0.640f * width, 0.328f * height, 0.930f * width, 0.344f * height));
+
+        // 5° piano
+        Girders.Add(new Girder(0.070f * width, 0.468f * height, 1.000f * width, 0.422f * height));
+
+        // 4° piano
+        Girders.Add(new Girder(0.000f * width, 0.562f * height, 0.930f * width, 0.609f * height));
+
+        // 3° piano
+        Girders.Add(new Girder(0.070f * width, 0.734f * height, 1.000f * width, 0.688f * height));
+
+        // 2° piano
+        Girders.Add(new Girder(0.000f * width, 0.828f * height, 0.930f * width, 0.875f * height));
+
+        // 1° piano (in basso)
+        Girders.Add(new Girder(0.000f * width, 0.968f * height, 0.500f * width, 0.968f * height));
+        Girders.Add(new Girder(0.500f * width, 0.968f * height, 1.000f * width, 0.945f * height));
+
+        float hw = 0.026f * width;
+
+        // Scale dal basso verso l'alto
+        Ladders.Add(new Ladder(0.750f * width, 0.865f * height, 0.955f * height, hw, canBarrelsClimb: false));
+        Ladders.Add(new Ladder(0.240f * width, 0.722f * height, 0.838f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.520f * width, 0.703f * height, 0.850f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.840f * width, 0.598f * height, 0.700f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.560f * width, 0.588f * height, 0.715f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.200f * width, 0.460f * height, 0.572f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.380f * width, 0.452f * height, 0.582f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.840f * width, 0.340f * height, 0.432f * height, hw, canBarrelsClimb: true));
+        Ladders.Add(new Ladder(0.450f * width, 0.242f * height, 0.328f * height, hw, canBarrelsClimb: false));
+
+        PlayerSpawn = new Vector2(0.18f * width, 0.968f * height);
+        DonkeyKongPosition = new Vector2(0.16f * width, 0.328f * height);
+        PaulinePosition = new Vector2(0.46f * width, 0.242f * height);
+
+        GoalBoundsMin = new Vector2(0.38f * width, 0.16f * height);
+        GoalBoundsMax = new Vector2(0.62f * width, 0.25f * height);
+    }
 }

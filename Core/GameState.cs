@@ -1,6 +1,9 @@
 namespace Donkey_Kong.Core;
 
-public class GameState
+public enum GameState
 {
-    
+    Title,
+    Playing,
+    StageClear,
+    GameOver
 }
