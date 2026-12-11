@@ -17,10 +17,10 @@ public sealed class Ladder
         CanBarrelsClimb = canBarrelsClimb;
     }
 
-    public bool CanPlayerAttach(float px, float py)
+    public bool CanPlayerAttach(float px, float py, float verticalMargin = 14f)
     {
         bool withinX = MathF.Abs(px - X) <= HalfWidth;
-        bool withinY = py >= TopY - 6f && py <= BottomY + 6f;
+        bool withinY = py >= TopY - verticalMargin && py <= BottomY + verticalMargin;
         return withinX && withinY;
     }
 }

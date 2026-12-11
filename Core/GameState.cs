@@ -2,8 +2,11 @@ namespace Donkey_Kong.Core;
 
 public enum GameState
 {
-    Title,
+    MainMenu,
+    HowToPlay,
+    Settings,
     Playing,
+    Paused,
     StageClear,
     GameOver
 }

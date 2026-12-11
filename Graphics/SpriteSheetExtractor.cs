@@ -4,7 +4,7 @@ namespace Donkey_Kong.Graphics;
 
 public static class SpriteSheetExtractor
 {
-    public static List<Rectangle> ExtractSprites(string imagePath, int minArea = 16)
+    public static List<Rectangle> ExtractSprites(string imagePath, int minArea = 36)
     {
         Image image = Raylib.LoadImage(imagePath);
         Raylib.ImageFormat(ref image, PixelFormat.UncompressedR8G8B8A8);
@@ -40,9 +40,9 @@ public static class SpriteSheetExtractor
                     if (cy < minY) minY = cy;
                     if (cy > maxY) maxY = cy;
 
-                    for (int dy = -1; dy <= 1; dy++)
+                    for (int dy = -2; dy <= 2; dy++)
                     {
-                        for (int dx = -1; dx <= 1; dx++)
+                        for (int dx = -2; dx <= 2; dx++)
                         {
                             if (dx == 0 && dy == 0)
                                 continue;
@@ -65,7 +65,7 @@ public static class SpriteSheetExtractor
 
                 int w = maxX - minX + 1;
                 int h = maxY - minY + 1;
-                if (pixelCount >= minArea && w >= 4 && h >= 4)
+                if (pixelCount >= minArea && w >= 6 && h >= 6)
                 {
                     boundsList.Add(new Rectangle(minX, minY, w, h));
                 }
@@ -75,7 +75,7 @@ public static class SpriteSheetExtractor
         Raylib.UnloadImage(image);
 
         return boundsList
-            .OrderBy(r => (int)(r.Y / 10f))
+            .OrderBy(r => (int)(r.Y / 14f))
             .ThenBy(r => r.X)
             .ToList();
     }
