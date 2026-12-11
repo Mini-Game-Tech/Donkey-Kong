@@ -93,7 +93,9 @@ public sealed class Renderer
         {
             float aspect = mRect.Width / mRect.Height;
             float pDrawW = pDrawH * aspect;
-            bool flipHorizontal = !player.IsClimbing && player.FacingLeft;
+            // Gli sprite del foglio (Mario) guardano verso sinistra di default.
+            // Li ribaltiamo quando Mario va a destra.
+            bool flipHorizontal = !player.IsClimbing && !player.FacingLeft;
             Rectangle srcFlipped = new(mRect.X, mRect.Y, flipHorizontal ? -mRect.Width : mRect.Width, mRect.Height);
             Rectangle dst = new(pPos.X, pPos.Y, pDrawW, pDrawH);
             Vector2 origin = new(pDrawW * 0.5f, pDrawH);
