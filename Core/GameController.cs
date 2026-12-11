@@ -208,7 +208,6 @@ public sealed class GameController : IDisposable
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsMouseButtonPressed(MouseButton.Left))
         {
             ResetRound();
-            _bonus = GameConfig.InitialBonus;
             _state = GameState.Playing;
             _stateTimer = 0f;
         }
@@ -354,8 +353,7 @@ public sealed class GameController : IDisposable
     {
         _score = 0;
         _lives = _settings.StartingLives;
-        _bonus = GameConfig.InitialBonus;
-        _bonusTimer = 0f;
+        _stateTimer = 0f;
         ResetRound();
     }
 
@@ -363,6 +361,7 @@ public sealed class GameController : IDisposable
     {
         _barrels.Clear();
         _bonusTimer = 0f;
+        _bonus = GameConfig.InitialBonus;
         _player.Reset(_level.PlayerSpawn);
         _dk.Reset(_level.DonkeyKongPosition);
     }

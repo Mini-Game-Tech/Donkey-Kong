@@ -108,24 +108,28 @@ public sealed class Player
                 if (Position.Y <= _climbingLadder.TopY)
                 {
                     Position.Y = _climbingLadder.TopY;
-                    // Se il giocatore continua a premere su, esce in cima alla scala
+                    // Su in cima = esci sulla piattaforma superiore
                     if (up && !down)
                     {
                         ExitLadderAtTop(girders, _climbingLadder);
                         return;
                     }
-                    // Se non sta premendo giù, resta agganciato in cima (pronto a scendere o camminare)
-                    if (!down)
+                    // Giù = inizia a scendere
+                    if (down)
                     {
+                        // continue climbing down (already moved)
+                    }
+                    else
+                    {
+                        // Nessun input verticale: resta fermo in cima alla scala, pronto a scendere o camminare
                         Velocity = Vector2.Zero;
-                        IsGrounded = false;
-                        // allow stepping off top platform sideways
                         if (left || right)
                         {
                             ExitLadderAtTop(girders, _climbingLadder);
                         }
                         else
                         {
+                            // keep attached at top so DOWN works immediately next frame
                             return;
                         }
                     }
@@ -134,22 +138,27 @@ public sealed class Player
                 if (IsClimbing && _climbingLadder is not null && Position.Y >= _climbingLadder.BottomY)
                 {
                     Position.Y = _climbingLadder.BottomY;
-                    // Se preme giù al fondo, esce sul pavimento sottostante
+                    // Giù al fondo = esci sulla piattaforma inferiore
                     if (down && !up)
                     {
                         ExitLadderAtBottom(girders, _climbingLadder);
                         return;
                     }
-                    if (!up)
+                    // Su = risali
+                    if (up)
+                    {
+                        // continue climbing up
+                    }
+                    else
                     {
                         Velocity = Vector2.Zero;
-                        IsGrounded = true;
                         if (left || right)
                         {
                             ExitLadderAtBottom(girders, _climbingLadder);
                         }
                         else
                         {
+                            // keep attached at bottom so UP works immediately next frame
                             return;
                         }
                     }
@@ -188,7 +197,10 @@ public sealed class Player
 
         if (IsGrounded)
         {
-            Girder? currentGirder = FindGirderBelow(girders, Position.X, previousY, tolerance: 10f);
+            Girder? currentGirder = FindGirderBelow(girders, Position.X, previousY, tolerance: 12f);
+            if (currentGirder is null)
+                currentGirder = FindGirderBelow(girders, Position.X, Position.Y, tolerance: 12f);
+
             if (currentGirder is not null)
             {
                 Position.Y = currentGirder.GetSurfaceYAt(Position.X);
